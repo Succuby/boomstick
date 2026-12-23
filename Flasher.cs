@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
-namespace BootStick;
+namespace BoomStick;
 
 /// <summary>Writes an image to a disk. Runs only in the elevated worker.</summary>
 public class Flasher(Action<string, double> report, CancellationToken ct)
@@ -162,7 +162,7 @@ public class Flasher(Action<string, double> report, CancellationToken ct)
                 if ((Get-Disk -Number $n).PartitionStyle -eq 'RAW') { Initialize-Disk -Number $n -PartitionStyle MBR } else { Set-Disk -Number $n -PartitionStyle MBR }
                 $free = (Get-Disk -Number $n).LargestFreeExtent
                 $p = New-Partition -DiskNumber $n -Size ([Math]::Min($free, {{Fat32Max - (4L << 20)}})) -IsActive -AssignDriveLetter
-                $null = $p | Format-Volume -FileSystem FAT32 -NewFileSystemLabel '{{(windows ? "WINSETUP" : "BOOTSTICK")}}' -Force -Confirm:$false
+                $null = $p | Format-Volume -FileSystem FAT32 -NewFileSystemLabel '{{(windows ? "WINSETUP" : "BOOMSTICK")}}' -Force -Confirm:$false
                 (Get-Partition -DiskNumber $n -PartitionNumber $p.PartitionNumber).DriveLetter
                 """).Trim();
             if (target.Length != 1 || target[0] == Environment.SystemDirectory[0]) throw new IOException("Formatting the stick failed.");

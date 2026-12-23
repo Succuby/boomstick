@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace BootStick;
+namespace BoomStick;
 
 public partial class MainWindow : Window
 {
@@ -20,10 +20,13 @@ public partial class MainWindow : Window
     CancellationTokenSource? resolving, flashing;
     string diskKey = "?";
     bool polling;
+    readonly Tray tray;
 
     public MainWindow()
     {
         InitializeComponent();
+        tray = new(this);
+        Closed += (_, _) => tray.Dispose();
         resolver = new(http);
         all = Catalog.Load();
         Category.ItemsSource = new[] { "All systems" }.Concat(all.Select(o => o.Category).Distinct()).ToList();
@@ -42,7 +45,7 @@ public partial class MainWindow : Window
         Closing += (_, e) =>
         {
             if (flashing is null) return;
-            if (MessageBox.Show(this, "BootStick is still working. Stop and close? If writing has started, the stick will not be usable until you flash it again.", "BootStick", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) e.Cancel = true;
+            if (MessageBox.Show(this, "BoomStick is still working. Stop and close? If writing has started, the stick will not be usable until you flash it again.", "BoomStick", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) e.Cancel = true;
             else flashing?.Cancel();
         };
     }
@@ -63,7 +66,7 @@ public partial class MainWindow : Window
         OsName.Text = o.Name; OsDesc.Text = o.Description; HomeLine.Visibility = o.Home.StartsWith("http") ? Visibility.Visible : Visibility.Collapsed;
         Versions.ItemsSource = null; Versions.IsEnabled = false; Status.Text = "";
         ShowSteps(null);
-        if (o.OwnIsoOnly) { VersionNote.Text = o.Tag == "Special steps" ? "BootStick cannot make a stick for this system." : "No automatic download for this system."; ShowSteps(o.Steps); Changed(); return; }
+        if (o.OwnIsoOnly) { VersionNote.Text = o.Tag == "Special steps" ? "BoomStick cannot make a stick for this system." : "No automatic download for this system."; ShowSteps(o.Steps); Changed(); return; }
         VersionNote.Text = "Looking up the current versions…"; Changed();
         try
         {
@@ -90,7 +93,7 @@ public partial class MainWindow : Window
     {
         resolving?.Cancel(); var cts = resolving = new();
         os = null; OsList.SelectedItem = null; ownIso = null; ShowSteps(null);
-        OsName.Text = Path.GetFileName(file); OsDesc.Text = "Your own file. BootStick cannot check where it came from."; HomeLine.Visibility = Visibility.Collapsed;
+        OsName.Text = Path.GetFileName(file); OsDesc.Text = "Your own file. BoomStick cannot check where it came from."; HomeLine.Visibility = Visibility.Collapsed;
         Versions.ItemsSource = null; Versions.IsEnabled = false; Status.Text = ""; VersionNote.Text = "Looking inside the file…"; Changed();
         try
         {
@@ -99,11 +102,11 @@ public partial class MainWindow : Window
             if (cts.IsCancellationRequested) return;
             ownIso = file;
             if (found is not { } f) VersionNote.Text = size;
-            else if (f.Images.Count == 0) VersionNote.Text = $"{f.Type} file, {size}. BootStick will unpack it.";
+            else if (f.Images.Count == 0) VersionNote.Text = $"{f.Type} file, {size}. BoomStick will unpack it.";
             else
             {
                 Versions.ItemsSource = f.Images; Versions.IsEnabled = f.Images.Count > 1; Versions.SelectedIndex = 0;
-                VersionNote.Text = f.Images.Count == 1 ? $"Found in the {f.Type} file. BootStick will unpack it." : $"The {f.Type} file holds {f.Images.Count} images. Choose the one you want.";
+                VersionNote.Text = f.Images.Count == 1 ? $"Found in the {f.Type} file. BoomStick will unpack it." : $"The {f.Type} file holds {f.Images.Count} images. Choose the one you want.";
             }
         }
         catch (StepsException x) { if (cts.IsCancellationRequested) return; VersionNote.Text = x.Message; ShowSteps(x.Steps); }
@@ -162,8 +165,8 @@ public partial class MainWindow : Window
         var cts = flashing = new();
         if (StepsBox.Visibility == Visibility.Visible) ShowSteps(null);
         SetBusy(true);
-        var progress = new Progress<Update>(u => { if (flashing != cts) return; Status.Text = u.Stage; Bar.IsIndeterminate = u.Percent < 0; if (u.Percent >= 0) Bar.Value = u.Percent; });
-        string end; string? unpacked = null;
+        var progress = new Progress<Update>(u => { if (flashing != cts) return; Status.Text = u.Stage; tray.Text = $"BoomStick\n{u.Stage}"; Bar.IsIndeterminate = u.Percent < 0; if (u.Percent >= 0) Bar.Value = u.Percent; });
+        string end; string? unpacked = null; bool ok = false;
         try
         {
             var get = new Downloader(progress);
@@ -183,13 +186,14 @@ public partial class MainWindow : Window
             if (image != file) unpacked = image;
             var warn = await Worker.RunElevatedAsync(image, disk, progress, cts.Token);
             end = $"Finished. {what} is on the stick and was verified. Eject the stick before you unplug it.{note} {warn}".Trim();
-            Bar.IsIndeterminate = false; Bar.Value = 100;
+            Bar.IsIndeterminate = false; Bar.Value = 100; ok = true;
         }
         catch (OperationCanceledException x) { end = cts.IsCancellationRequested ? "Cancelled. If writing had started, flash the stick again before using it." : x.Message; Bar.Visibility = Visibility.Hidden; }
         catch (StepsException x) { end = x.Message; Bar.Visibility = Visibility.Hidden; ShowSteps(x.Steps); }
         catch (Exception x) { end = x.Message; Bar.Visibility = Visibility.Hidden; }
         if (unpacked is not null) try { File.Delete(unpacked); } catch { }
-        flashing = null; SetBusy(false); Status.Text = end; diskKey = "?";
+        flashing = null; SetBusy(false); Status.Text = end; diskKey = "?"; tray.Text = "BoomStick";
+        if (!cts.IsCancellationRequested) tray.Notify(end, ok);
         await PollDisks();
 
         void Report(string t) { Status.Text = t; Bar.IsIndeterminate = true; }

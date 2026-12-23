@@ -1,6 +1,6 @@
 using System.Management;
 
-namespace BootStick;
+namespace BoomStick;
 
 /// <summary>Bus is the Windows storage bus type: 7 = USB, 15 = virtual disk file (only accepted by the self-test).</summary>
 public record UsbDisk(int Number, string Name, long Size, string Id, string Serial, int Bus, int SectorSize, bool Removable, string[] Letters, string[] Volumes, string? Blocked)

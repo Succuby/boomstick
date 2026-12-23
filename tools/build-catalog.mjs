@@ -22,7 +22,7 @@ add(W, 'windows-11-iot-ltsc', 'Windows 11 IoT Enterprise LTSC (evaluation)', 'ht
 for (const y of [2025, 2022, 2019, 2016])
   add(W, 'windows-server-' + y, `Windows Server ${y} (evaluation)`, `https://www.microsoft.com/en-us/evalcenter/evaluate-windows-server-${y}`, '180-day trial from the Microsoft Evaluation Center.', evalc('download-windows-server-' + y));
 for (const [id, n] of [['81', 'Windows 8.1'], ['8', 'Windows 8'], ['7', 'Windows 7'], ['vista', 'Windows Vista'], ['server-2012r2', 'Windows Server 2012 R2'], ['server-2008r2', 'Windows Server 2008 R2']])
-  add(W, 'windows-' + id, n, 'https://support.microsoft.com/windows', 'Microsoft no longer offers this download. Choose an ISO you already own and BootStick will write it.');
+  add(W, 'windows-' + id, n, 'https://support.microsoft.com/windows', 'Microsoft no longer offers this download. Choose an ISO you already own and BoomStick will write it.');
 
 // ---------------------------------------------------------------- Linux
 const L = 'Linux';
@@ -166,7 +166,7 @@ add(O, 'plan9', '9front', 'https://9front.org', 'Maintained fork of Plan 9.', id
 add(O, 'esxi', 'VMware ESXi', 'https://support.broadcom.com', 'Needs a Broadcom account. Download it there, then choose the ISO here.');
 
 // ---------------------------------------------------------------- Second batch
-// "how" replaces the standard steps for systems that BootStick cannot download or write.
+// "how" replaces the standard steps for systems that BoomStick cannot download or write.
 const how = (id, ...steps) => { out.find(e => e.id === id).how = steps; };
 add(L, 'dsl', 'Damn Small Linux', 'https://www.damnsmalllinux.org', 'Compact desktop for old PCs.', idx('https://www.damnsmalllinux.org/2024-download.html', '/dsl-[^/]*\\.iso$'));
 add(L, 'backbox', 'BackBox', 'https://linux.backbox.org', 'Ubuntu-based penetration testing. The site asks for a donation amount, which can be zero.');
@@ -274,17 +274,17 @@ add(R, 'drweb', 'Dr.Web LiveDisk', 'https://free.drweb.com/aid_admin/', 'Scans a
 add(R, 'trk', 'Trinity Rescue Kit', 'https://trinityhome.org/trinity_rescue_kit_download', 'Classic Windows repair tools. No longer updated.');
 add(R, 'foxclone', 'Foxclone', 'https://www.foxclone.com', 'Disk imaging and cloning.');
 
-add(O, 'kolibrios', 'KolibriOS', 'https://kolibrios.org/en/', 'Tiny system written in assembly. BootStick unpacks its 7z file for you.', url('English, disk image', 'https://builds.kolibrios.org/en_US/latest-raw.7z'), url('English, CD image', 'https://builds.kolibrios.org/en_US/latest-iso.7z'));
+add(O, 'kolibrios', 'KolibriOS', 'https://kolibrios.org/en/', 'Tiny system written in assembly. BoomStick unpacks its 7z file for you.', url('English, disk image', 'https://builds.kolibrios.org/en_US/latest-raw.7z'), url('English, CD image', 'https://builds.kolibrios.org/en_US/latest-iso.7z'));
 add(O, 'minix', 'MINIX 3', 'http://download.minix3.org/iso/', 'Microkernel system for teaching.', idx('http://download.minix3.org/iso/', '/minix_R3[^/]*\\.iso\\.bz2$'));
 add(O, 'routeros', 'MikroTik RouterOS', 'https://mikrotik.com/download', 'Router system. Choose the x86 CD image on the website.');
 add(O, 'macos', 'macOS', 'https://support.apple.com/101578', "Apple's system. Its installer can only be made on a Mac.");
-how('macos', 'On a Mac, open the App Store and get the macOS version you want.', 'Insert a stick of 32 GB or more and format it as Mac OS Extended in Disk Utility.', "Follow Apple's guide (click Website) and run its createinstallmedia command in Terminal.", 'BootStick cannot do this on a Windows PC, because Apple does not offer macOS as an ISO.');
-for (const e of out) if (e.cat === W && !e.src.length) e.how = ['Find the ISO you own. If you only have the DVD, save it as an ISO with a program such as ImgBurn.', 'If the ISO is inside a 7z, RAR or ZIP file, leave it there. BootStick unpacks it.', 'Click "Use my own ISO" below the list and choose the file.'];
+how('macos', 'On a Mac, open the App Store and get the macOS version you want.', 'Insert a stick of 32 GB or more and format it as Mac OS Extended in Disk Utility.', "Follow Apple's guide (click Website) and run its createinstallmedia command in Terminal.", 'BoomStick cannot do this on a Windows PC, because Apple does not offer macOS as an ISO.');
+for (const e of out) if (e.cat === W && !e.src.length) e.how = ['Find the ISO you own. If you only have the DVD, save it as an ISO with a program such as ImgBurn.', 'If the ISO is inside a 7z, RAR or ZIP file, leave it there. BoomStick unpacks it.', 'Click "Use my own ISO" below the list and choose the file.'];
 how('whonix', 'Install VirtualBox on your normal system.', 'Click Website and download Whonix for VirtualBox.', 'For a stick that protects your privacy, flash Tails or Kicksecure instead.');
 how('funtoo', 'Flash another Linux live system, such as SystemRescue or Gentoo.', 'Start the PC from that stick.', 'Click Website and follow the Funtoo install guide from there.');
 how('exherbo', 'Flash another Linux live system, such as SystemRescue or Gentoo.', 'Start the PC from that stick.', 'Click Website and follow the Exherbo install guide from there.');
 for (const [id, n] of [['xp', 'Windows XP'], ['2000', 'Windows 2000'], ['98', 'Windows 98 and 95']]) {
-  add(W, 'windows-' + id, n, 'https://support.microsoft.com/windows', 'Too old to start from a USB stick made by BootStick.');
+  add(W, 'windows-' + id, n, 'https://support.microsoft.com/windows', 'Too old to start from a USB stick made by BoomStick.');
   how('windows-' + id, 'You need your own CD or ISO, because Microsoft no longer offers this download.', 'On a modern PC, the reliable way is a virtual machine: install VirtualBox and attach the ISO as a CD.', 'On an old PC, burn the ISO to a CD and start from that.');
 }
 

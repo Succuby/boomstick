@@ -4,7 +4,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 
-namespace BootStick;
+namespace BoomStick;
 
 public record Job(string Image, UsbDisk Disk, string Pipe, bool AllowVirtual = false);
 public record Update(string Stage, double Percent, bool Done = false, string? Error = null, string? Warning = null);
@@ -14,7 +14,7 @@ public static class Worker
 {
     public static async Task<string?> RunElevatedAsync(string image, UsbDisk disk, IProgress<Update> progress, CancellationToken ct, bool allowVirtual = false)
     {
-        var name = "bootstick-" + Guid.NewGuid().ToString("N");
+        var name = "boomstick-" + Guid.NewGuid().ToString("N");
         using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
         var arg = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Job(Path.GetFullPath(image), disk, name, allowVirtual)));
         progress.Report(new("Waiting for administrator approval", -1));

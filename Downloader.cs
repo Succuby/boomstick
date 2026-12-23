@@ -5,12 +5,12 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 
-namespace BootStick;
+namespace BoomStick;
 
 public class Downloader(IProgress<Update> progress)
 {
-    readonly HttpClient http = new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20) }) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "BootStick/1.0" } } };
-    public static string Folder => Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "BootStick")).FullName;
+    readonly HttpClient http = new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20) }) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "BoomStick/1.0" } } };
+    public static string Folder => Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "BoomStick")).FullName;
 
     /// <summary>Downloads to a .part file and resumes it if the connection drops.</summary>
     public async Task<string> GetAsync(string url, long maxSize, CancellationToken ct)

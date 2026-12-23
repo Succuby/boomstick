@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-namespace BootStick;
+namespace BoomStick;
 
 /// <summary>Turns catalog rules into current download links.</summary>
 public class Resolver(HttpClient http)
@@ -20,7 +20,7 @@ public class Resolver(HttpClient http)
     {
         var c = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, ConnectTimeout = TimeSpan.FromSeconds(15) })
         { Timeout = TimeSpan.FromSeconds(40) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("BootStick/1.0");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("BoomStick/1.0");
         return c;
     }
 
@@ -157,7 +157,7 @@ public class Resolver(HttpClient http)
     {
         if (!d.Url.StartsWith("fido:")) return d;
         var p = d.Url[5..].Split('|');
-        var dir = Directory.CreateTempSubdirectory("bootstick-").FullName;
+        var dir = Directory.CreateTempSubdirectory("boomstick-").FullName;
         try
         {
             var script = Path.Combine(dir, "Fido.ps1");

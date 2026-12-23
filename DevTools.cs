@@ -2,12 +2,12 @@ using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 
-namespace BootStick;
+namespace BoomStick;
 
 /// <summary>Command-line checks used during development.</summary>
 static class DevTools
 {
-    /// <summary>BootStick.exe --check-links report.txt [id ...]: resolves every entry and asks its server for the first file.</summary>
+    /// <summary>BoomStick.exe --check-links report.txt [id ...]: resolves every entry and asks its server for the first file.</summary>
     public static async Task CheckLinksAsync(string report, string[] ids)
     {
         using var http = Resolver.NewClient(); var res = new Resolver(http);
@@ -36,7 +36,7 @@ static class DevTools
         await File.WriteAllLinesAsync(report, lines.Order());
     }
 
-    /// <summary>BootStick.exe --fetch report.txt id-or-file ...: downloads, verifies and unpacks without flashing.</summary>
+    /// <summary>BoomStick.exe --fetch report.txt id-or-file ...: downloads, verifies and unpacks without flashing.</summary>
     public static async Task FetchAsync(string report, string[] what)
     {
         using var http = Resolver.NewClient(); var res = new Resolver(http); var get = new Downloader(new Progress<Update>()); var o = new List<string>();
@@ -81,7 +81,7 @@ static class DevTools
     public static void SelfTest(string report)
     {
         var o = new List<string>(); void T(string n, bool ok) => o.Add((ok ? "PASS " : "FAIL ") + n);
-        var dir = Directory.CreateTempSubdirectory("bootstick-test-").FullName;
+        var dir = Directory.CreateTempSubdirectory("boomstick-test-").FullName;
         try
         {
             foreach (var size in new[] { 700, (1 << 20) + 5, (9 << 20) + 1234 })

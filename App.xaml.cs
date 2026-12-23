@@ -1,7 +1,7 @@
 using System.IO;
 using System.Windows;
 
-namespace BootStick;
+namespace BoomStick;
 
 public partial class App : Application
 {
@@ -16,7 +16,7 @@ public partial class App : Application
 #pragma warning disable WPF0001
         ThemeMode = ThemeMode.System;
 #pragma warning restore WPF0001
-        DispatcherUnhandledException += (_, x) => { File.AppendAllText(Path.Combine(Catalog.DataDir, "error.log"), $"{DateTime.Now:s} {x.Exception}\n"); MessageBox.Show(x.Exception.Message, "BootStick", MessageBoxButton.OK, MessageBoxImage.Error); x.Handled = true; };
+        DispatcherUnhandledException += (_, x) => { File.AppendAllText(Path.Combine(Catalog.DataDir, "error.log"), $"{DateTime.Now:s} {x.Exception}\n"); MessageBox.Show(x.Exception.Message, "BoomStick", MessageBoxButton.OK, MessageBoxImage.Error); x.Handled = true; };
         var w = new MainWindow();
         w.Show();
         if (e.Args is ["--screenshot", var id, var png]) await w.ScreenshotAsync(id, png);

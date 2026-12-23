@@ -1,4 +1,6 @@
-# BootStick
+<img src="art/icon.svg" width="96" alt="">
+
+# BoomStick
 
 A Windows app that downloads an operating system and makes a bootable USB stick from it.
 
@@ -6,7 +8,15 @@ A Windows app that downloads an operating system and makes a bootable USB stick 
 2. Insert a USB stick.
 3. Click **Erase and flash**, then confirm.
 
+BoomStick shows its handcannon icon next to the clock while it is open. Click it to bring the window back. If you are in another window, it tells you when a stick is done.
+
 The image is downloaded and checked before the stick is touched. After writing, the stick is read back and compared.
+
+## Download
+
+Get `BoomStick.exe` from [Releases](https://github.com/Succuby/boomstick/releases/latest). It is a single file with nothing to install, for 64-bit Windows 10 and 11. It is not signed, so Windows may show a warning the first time.
+
+Writing has been tested on virtual disks. Tests on real sticks are still limited, so start with one you do not mind erasing.
 
 ## Build
 
@@ -24,7 +34,7 @@ Systems without a public download are marked "Bring your own ISO" and show the s
 
 ## Archives
 
-BootStick unpacks images from 7z, RAR, ZIP, TAR, gz, xz, bz2, zst and lzma files, including split archives and an archive inside another. Your own file is inspected as soon as you choose it. If it is locked, damaged or holds no disk image, the app lists what to do next.
+BoomStick unpacks images from 7z, RAR, ZIP, TAR, gz, xz, bz2, zst and lzma files, including split archives and an archive inside another. Your own file is inspected as soon as you choose it. If it is locked, damaged or holds no disk image, the app lists what to do next.
 
 ## Safety
 
@@ -39,9 +49,9 @@ BootStick unpacks images from 7z, RAR, ZIP, TAR, gz, xz, bz2, zst and lzma files
 
 ## Checks
 
-    BootStick.exe --self-test report.txt
-    BootStick.exe --check-links report.txt [id ...]
-    BootStick.exe --fetch report.txt id ...
+    BoomStick.exe --self-test report.txt
+    BoomStick.exe --check-links report.txt [id ...]
+    BoomStick.exe --fetch report.txt id ...
 
 `--flash-virtual image log.txt` flashes the only attached virtual disk. It never accepts a physical disk.
 
@@ -49,4 +59,14 @@ BootStick unpacks images from 7z, RAR, ZIP, TAR, gz, xz, bz2, zst and lzma files
 
 - `Assets/Fido.ps1`: GPL-3.0, Pete Batard. Unmodified, run as a separate process.
 - `Assets/quickget_data.json`: GPL-3.0, quickemu-project.
-- SharpCompress: MIT.
+- SharpCompress, System.Management and the .NET runtime: MIT.
+
+Full notices are in `THIRD-PARTY-NOTICES.txt`.
+
+## Icon
+
+`node art/build.mjs` draws the handcannon. `art/build-ico.ps1` turns it into `app.ico`.
+
+## License
+
+GPL-3.0. See `LICENSE`.

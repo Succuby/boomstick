@@ -3,7 +3,7 @@ using System.IO.Compression;
 using SharpCompress.Archives;
 using SharpCompress.Common;
 
-namespace BootStick;
+namespace BoomStick;
 
 /// <summary>A problem the user can solve. Steps say how.</summary>
 public class StepsException(string message, params string[] steps) : Exception(message)

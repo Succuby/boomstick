@@ -1,0 +1,19 @@
+<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bsBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".35" stop-color="#f0b63c"/><stop offset="1" stop-color="#8a4f0e"/></linearGradient>
+    <linearGradient id="bsIron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe8f2"/><stop offset=".4" stop-color="#7f8fa3"/><stop offset="1" stop-color="#2d3847"/></linearGradient>
+    <linearGradient id="bsWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9793a"/><stop offset="1" stop-color="#5a2a10"/></linearGradient>
+  </defs>
+  <g transform="translate(-1 -7) rotate(-24 120 120) translate(-7.500 -4.500) scale(1.06)">
+    <path d="M58 92L166 100V132L118 137C104 140 99 151 94 170C89 191 68 201 50 193C36 186 35 170 43 158C53 142 54 122 58 92Z" fill="url(#bsWood)" stroke="#1d0d05" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M72 112C70 136 64 154 56 170" fill="none" stroke="#f0a868" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+    <path d="M46 160C35 172 38 187 50 193C66 200 84 193 91 178Z" fill="url(#bsBrass)" stroke="#1d0d05" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M108 138C106 164 140 166 141 134" fill="none" stroke="#1d0d05" stroke-width="13" stroke-linecap="round"/><path d="M108 138C106 164 140 166 141 134" fill="none" stroke="#f0b63c" stroke-width="6" stroke-linecap="round"/>
+    <path d="M122 134C120 142 122 147 127 150" fill="none" stroke="#dfe8f2" stroke-width="5" stroke-linecap="round"/>
+    <path d="M62 76H168C180 76 188 70 198 62V128C188 120 180 114 168 114H62C48 114 48 76 62 76Z" fill="url(#bsIron)" stroke="#0d131b" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M62 84H168C178 84 185 80 191 76" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+    <path d="M78 73H92V117H78ZM146 73H160V117H146Z" fill="url(#bsBrass)" stroke="#0d131b" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M194 56H208V134H194Z" fill="url(#bsBrass)" stroke="#0d131b" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M74 78C62 72 56 58 62 44L74 48C72 56 78 62 90 66L88 78Z" fill="url(#bsIron)" stroke="#0d131b" stroke-width="4.500" stroke-linejoin="round"/>
+  </g>
+</svg>
