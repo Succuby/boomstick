@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     List<OsEntry> all = [];
     OsEntry? os;
     string? ownIso;
+    record Step(string Number, string Text);
     CancellationTokenSource? resolving, flashing;
     string diskKey = "?";
     bool polling;
@@ -61,7 +62,8 @@ public partial class MainWindow : Window
         resolving?.Cancel(); var cts = resolving = new();
         OsName.Text = o.Name; OsDesc.Text = o.Description; HomeLine.Visibility = o.Home.StartsWith("http") ? Visibility.Visible : Visibility.Collapsed;
         Versions.ItemsSource = null; Versions.IsEnabled = false; Status.Text = "";
-        if (o.OwnIsoOnly) { VersionNote.Text = "Choose the ISO with the button below the list."; Changed(); return; }
+        ShowSteps(null);
+        if (o.OwnIsoOnly) { VersionNote.Text = o.Tag == "Special steps" ? "BootStick cannot make a stick for this system." : "No automatic download for this system."; ShowSteps(o.Steps); Changed(); return; }
         VersionNote.Text = "Looking up the current versions…"; Changed();
         try
         {
@@ -72,19 +74,47 @@ public partial class MainWindow : Window
         catch (Exception x)
         {
             if (cts.IsCancellationRequested) return;
-            VersionNote.Text = x.Message + " You can download the image from the website and use your own ISO.";
+            VersionNote.Text = x.Message; ShowSteps(o.Steps);
         }
         Changed();
     }
 
-    void OwnIso(object s, RoutedEventArgs e)
+    async void OwnIso(object s, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Title = "Choose a disk image", Filter = "Disk images|*.iso;*.img;*.bin;*.raw;*.usb;*.usb-dd;*.gz;*.xz;*.bz2;*.lzma;*.zip|All files|*.*" };
-        if (dlg.ShowDialog(this) != true) return;
-        resolving?.Cancel(); os = null; OsList.SelectedItem = null; ownIso = dlg.FileName;
-        OsName.Text = Path.GetFileName(ownIso); OsDesc.Text = "Your own image. BootStick cannot check where it came from."; HomeLine.Visibility = Visibility.Collapsed;
-        Versions.ItemsSource = null; Versions.IsEnabled = false; VersionNote.Text = Fmt.Size(new FileInfo(ownIso).Length); Status.Text = "";
+        var dlg = new OpenFileDialog { Title = "Choose a disk image or archive", Filter = "Disk images and archives|*.iso;*.img;*.bin;*.raw;*.usb;*.usb-dd;*.7z;*.rar;*.zip;*.tar;*.gz;*.xz;*.bz2;*.zst;*.lzma;*.001|All files|*.*" };
+        if (dlg.ShowDialog(this) == true) await UseFileAsync(dlg.FileName);
+    }
+
+    /// <summary>Looks inside the file right away, so problems show up before anything is erased.</summary>
+    async Task UseFileAsync(string file)
+    {
+        resolving?.Cancel(); var cts = resolving = new();
+        os = null; OsList.SelectedItem = null; ownIso = null; ShowSteps(null);
+        OsName.Text = Path.GetFileName(file); OsDesc.Text = "Your own file. BootStick cannot check where it came from."; HomeLine.Visibility = Visibility.Collapsed;
+        Versions.ItemsSource = null; Versions.IsEnabled = false; Status.Text = ""; VersionNote.Text = "Looking inside the file…"; Changed();
+        try
+        {
+            var size = Fmt.Size(new FileInfo(file).Length);
+            var found = await Task.Run(() => Unpacker.Inspect(file));
+            if (cts.IsCancellationRequested) return;
+            ownIso = file;
+            if (found is not { } f) VersionNote.Text = size;
+            else if (f.Images.Count == 0) VersionNote.Text = $"{f.Type} file, {size}. BootStick will unpack it.";
+            else
+            {
+                Versions.ItemsSource = f.Images; Versions.IsEnabled = f.Images.Count > 1; Versions.SelectedIndex = 0;
+                VersionNote.Text = f.Images.Count == 1 ? $"Found in the {f.Type} file. BootStick will unpack it." : $"The {f.Type} file holds {f.Images.Count} images. Choose the one you want.";
+            }
+        }
+        catch (StepsException x) { if (cts.IsCancellationRequested) return; VersionNote.Text = x.Message; ShowSteps(x.Steps); }
+        catch (Exception x) { if (cts.IsCancellationRequested) return; VersionNote.Text = "The file could not be opened: " + x.Message; }
         Changed();
+    }
+
+    void ShowSteps(string[]? steps)
+    {
+        StepsList.ItemsSource = steps?.Select((t, i) => new Step($"{i + 1}.", t)).ToList();
+        StepsBox.Visibility = steps is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
     }
 
     async Task PollDisks()
@@ -123,13 +153,14 @@ public partial class MainWindow : Window
     async void FlashClick(object s, RoutedEventArgs e)
     {
         if (Sticks.SelectedItem is not UsbDisk disk) return;
-        var dl = Versions.SelectedItem as Download;
+        var dl = Versions.SelectedItem as Download; var inner = Versions.SelectedItem as ArchiveImage;
         if (ownIso is null && dl is null) return;
-        var what = ownIso is not null ? Path.GetFileName(ownIso) : $"{os!.Name} {dl!.Label}";
+        var what = ownIso is not null ? inner?.ToString() ?? Path.GetFileName(ownIso) : $"{os!.Name} {dl!.Label}";
         if (MessageBox.Show(this, $"Everything on this drive will be permanently erased:\n\n{disk.Name}\n{Fmt.Size(disk.Size)}, {disk.Drives}\n\nIt will be replaced with {what}.\n\nErase this drive?",
             "Erase USB stick", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
         var cts = flashing = new();
+        if (StepsBox.Visibility == Visibility.Visible) ShowSteps(null);
         SetBusy(true);
         var progress = new Progress<Update>(u => { if (flashing != cts) return; Status.Text = u.Stage; Bar.IsIndeterminate = u.Percent < 0; if (u.Percent >= 0) Bar.Value = u.Percent; });
         string end; string? unpacked = null;
@@ -148,13 +179,14 @@ public partial class MainWindow : Window
                 if (sum is not null) await get.VerifyAsync(file, sum, cts.Token);
                 else note = " The publisher offers no checksum file, so the download itself could not be checked.";
             }
-            var image = await get.UnpackAsync(file, disk.Size, cts.Token);
+            var image = await Unpacker.UnpackAsync(file, inner?.Key, disk.Size, progress, cts.Token);
             if (image != file) unpacked = image;
             var warn = await Worker.RunElevatedAsync(image, disk, progress, cts.Token);
             end = $"Finished. {what} is on the stick and was verified. Eject the stick before you unplug it.{note} {warn}".Trim();
             Bar.IsIndeterminate = false; Bar.Value = 100;
         }
         catch (OperationCanceledException x) { end = cts.IsCancellationRequested ? "Cancelled. If writing had started, flash the stick again before using it." : x.Message; Bar.Visibility = Visibility.Hidden; }
+        catch (StepsException x) { end = x.Message; Bar.Visibility = Visibility.Hidden; ShowSteps(x.Steps); }
         catch (Exception x) { end = x.Message; Bar.Visibility = Visibility.Hidden; }
         if (unpacked is not null) try { File.Delete(unpacked); } catch { }
         flashing = null; SetBusy(false); Status.Text = end; diskKey = "?";
@@ -173,7 +205,8 @@ public partial class MainWindow : Window
     /// <summary>Development aid: selects a system, waits for its versions and saves a picture of the window.</summary>
     public async Task ScreenshotAsync(string id, string png)
     {
-        OsList.SelectedItem = all.FirstOrDefault(o => o.Id == id);
+        if (File.Exists(id)) await UseFileAsync(id);
+        else { OsList.SelectedItem = all.FirstOrDefault(o => o.Id == id); OsList.ScrollIntoView(OsList.SelectedItem); }
         for (int i = 0; i < 60 && (i < 6 || VersionNote.Text.StartsWith("Looking")); i++) await Task.Delay(500);
         var root = (FrameworkElement)Content;
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);

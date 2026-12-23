@@ -51,10 +51,11 @@ static class DevTools
                     sum = d.Checksum ?? await res.FindChecksumAsync(d.Url, default) ?? "none";
                     if (sum != "none") await get.VerifyAsync(file, sum, default);
                 }
-                var img = await get.UnpackAsync(file, 1L << 40, default);
+                var img = await Unpacker.UnpackAsync(file, null, 1L << 40, new Progress<Update>(), default);
                 using var f = File.OpenRead(img);
                 o.Add($"PASS {w} checksum={sum} raw={Flasher.IsRawBootable(img)} {img} sha256={Convert.ToHexString(await SHA256.HashDataAsync(f))}");
             }
+            catch (StepsException e) { o.Add($"STEPS {w} {e.Message} || {string.Join(" | ", e.Steps)}"); }
             catch (Exception e) { o.Add($"FAIL {w} {e.GetType().Name} {e.Message}"); }
         File.WriteAllLines(report, o);
     }

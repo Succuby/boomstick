@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -90,54 +89,5 @@ public class Downloader(IProgress<Update> progress)
         if (Convert.ToHexString(h.Hash!).ToLowerInvariant() == expected) return;
         f.Close(); File.Delete(file);
         throw new InvalidOperationException("The download does not match its published checksum, so it was deleted. Nothing was erased. Try again.");
-    }
-
-    static readonly string[] Images = [".iso", ".img", ".bin", ".raw", ".usb", ".usb-dd"];
-
-    /// <summary>Unpacks .gz, .xz, .bz2, .lzma and .zip images. Other files are returned unchanged.</summary>
-    public async Task<string> UnpackAsync(string file, long maxSize, CancellationToken ct)
-    {
-        var ext = Path.GetExtension(file).ToLowerInvariant();
-        if (ext is not (".gz" or ".xz" or ".bz2" or ".zip" or ".lzma")) return ext is ".7z" or ".zst" or ".rar" ? throw new InvalidOperationException($"Unpack this {ext} file first, then choose the image inside it.") : file;
-        var target = Path.Combine(Folder, Path.GetFileNameWithoutExtension(file) + (ext == ".zip" ? ".unpacked.img" : ""));
-        await using var raw = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, true);
-        ZipArchive? zip = null;
-        try
-        {
-            Stream src;
-            if (ext == ".zip")
-            {
-                zip = new ZipArchive(raw, ZipArchiveMode.Read);
-                var entry = zip.Entries.Where(z => Images.Contains(Path.GetExtension(z.Name).ToLowerInvariant())).MaxBy(z => z.Length) ?? throw new InvalidOperationException("There is no disk image inside this zip file.");
-                src = entry.Open();
-            }
-            else src = ext switch { ".gz" => new GZipStream(raw, CompressionMode.Decompress), ".xz" => new SharpCompress.Compressors.Xz.XZStream(raw), ".bz2" => new SharpCompress.Compressors.BZip2.BZip2Stream(raw, SharpCompress.Compressors.CompressionMode.Decompress, true), _ => Lzma(raw) };
-            await using (src)
-            await using (var o = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, true))
-            {
-                var buf = new byte[1 << 20]; long done = 0; int k = 0; var drive = new DriveInfo(target);
-                for (int n; (n = await Task.Run(() => src.Read(buf, 0, buf.Length), ct)) > 0;)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if ((done += n) > maxSize) throw new InvalidOperationException($"The unpacked image does not fit on the stick ({Fmt.Size(maxSize)}).");
-                    if (k++ % 64 == 0)
-                    {
-                        if (drive.AvailableFreeSpace < 300L << 20) throw new InvalidOperationException("There is not enough free disk space to unpack the image.");
-                        progress.Report(new($"Unpacking · {Fmt.Size(done)}", ext == ".zip" ? -1 : 100.0 * raw.Position / raw.Length));
-                    }
-                    await o.WriteAsync(buf.AsMemory(0, n), ct);
-                }
-            }
-            return target;
-        }
-        catch { try { File.Delete(target); } catch { } throw; }
-        finally { zip?.Dispose(); }
-    }
-
-    static Stream Lzma(Stream raw)
-    {
-        var props = new byte[5]; raw.ReadExactly(props);
-        var len = new byte[8]; raw.ReadExactly(len);
-        return new SharpCompress.Compressors.LZMA.LzmaStream(props, raw, raw.Length - 13, BitConverter.ToInt64(len));
     }
 }

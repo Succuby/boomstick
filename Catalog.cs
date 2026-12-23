@@ -27,8 +27,15 @@ public class OsEntry
     public Rule[] Rules { get; init; } = [];
     public List<Download>? Downloads { get; set; }
     public bool OwnIsoOnly => Rules.Length == 0 && Downloads is null;
-    public string Initial => Name[..1].ToUpperInvariant();
-    public string Tag => OwnIsoOnly ? "Bring your own ISO" : Category;
+    /// <summary>What to do when BootStick has no download for this system.</summary>
+    public string[] Steps { get; init; } = DefaultSteps;
+    public static readonly string[] DefaultSteps =
+    [
+        "Click Website and download the PC (64-bit) version. Prefer an ISO or IMG file.",
+        "If you get a 7z, RAR or ZIP file, leave it as it is. BootStick looks inside and unpacks the image.",
+        "Click \"Use my own ISO\" below the list and choose the file."
+    ];
+    public string Tag => !OwnIsoOnly ? Category : Steps.Any(s => s.Contains("Use my own ISO")) ? "Bring your own ISO" : "Special steps";
 }
 
 public static class Fmt
@@ -44,7 +51,7 @@ public static class Catalog
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BootStick")).FullName;
     static string FeedCache => System.IO.Path.Combine(DataDir, "quickget_data.json");
 
-    record Raw(string Id, string Name, string Cat, string Home, string Desc, Rule[] Src);
+    record Raw(string Id, string Name, string Cat, string Home, string Desc, Rule[] Src, string[]? How = null);
 
     public static byte[] Resource(string name)
     {
@@ -55,7 +62,7 @@ public static class Catalog
     public static List<OsEntry> Load()
     {
         var all = JsonSerializer.Deserialize<Raw[]>(Resource("catalog.json"), Json)!
-            .Select(r => new OsEntry { Id = r.Id, Name = r.Name, Category = r.Cat, Home = r.Home, Description = r.Desc, Rules = r.Src }).ToList();
+            .Select(r => new OsEntry { Id = r.Id, Name = r.Name, Category = r.Cat, Home = r.Home, Description = r.Desc, Rules = r.Src, Steps = r.How ?? OsEntry.DefaultSteps }).ToList();
         List<OsEntry> feed;
         try { feed = ParseFeed(File.ReadAllBytes(FeedCache)); }
         catch { feed = ParseFeed(Resource("quickget_data.json")); }

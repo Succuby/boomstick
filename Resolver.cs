@@ -113,7 +113,10 @@ public class Resolver(HttpClient http)
 
     async Task<List<Download>> GitHubAsync(Rule r, CancellationToken ct)
     {
-        using var doc = JsonDocument.Parse(await http.GetStringAsync($"https://api.github.com/repos/{r.Repo}/releases?per_page=15", ct));
+        using var resp = await http.GetAsync($"https://api.github.com/repos/{r.Repo}/releases?per_page=15", ct);
+        if ((int)resp.StatusCode is 403 or 429) throw new InvalidOperationException("GitHub limits how often links can be looked up. Try again in an hour.");
+        resp.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
         var rx = new Regex(r.Match!, RegexOptions.IgnoreCase);
         foreach (var rel in doc.RootElement.EnumerateArray().OrderBy(x => x.GetProperty("prerelease").GetBoolean()))
         {
@@ -215,8 +218,8 @@ public class Resolver(HttpClient http)
         if (p.EndsWith("/download")) p = p[..^9];
         return p[(p.LastIndexOf('/') + 1)..];
     }
-    static string NameOf(string path) { var p = Uri.UnescapeDataString(path); return Regex.Replace(p[(p.LastIndexOf('/') + 1)..], @"\.(iso|img|usb|usb-dd|bin)(\.(gz|xz|bz2|zip|zst))?$", "", RegexOptions.IgnoreCase); }
-    static string ArchOf(string s) => Regex.IsMatch(s, "aarch64|arm64|_a64", RegexOptions.IgnoreCase) ? "ARM64" : Regex.IsMatch(s, "riscv", RegexOptions.IgnoreCase) ? "RISC-V" : Regex.IsMatch(s, "i[3-6]86|32-?bit", RegexOptions.IgnoreCase) ? "x86" : "x64";
+    static string NameOf(string path) { var p = Uri.UnescapeDataString(path); return Regex.Replace(p[(p.LastIndexOf('/') + 1)..], @"\.(iso|img|usb|usb-dd|bin)(\.(gz|xz|bz2|zip|zst|7z|rar))?$|\.(7z|rar)$", "", RegexOptions.IgnoreCase); }
+    static string ArchOf(string s) => Regex.IsMatch(s, "aarch64|arm64|_a64|snapdragon", RegexOptions.IgnoreCase) ? "ARM64" : Regex.IsMatch(s, "riscv", RegexOptions.IgnoreCase) ? "RISC-V" : Regex.IsMatch(s, @"i[3-6]86|32-?bit|(?<![a-z0-9])x86(?=[-_.](?!64))", RegexOptions.IgnoreCase) ? "x86" : "x64";
 }
 
 /// <summary>Sorts "10.2" after "9.10".</summary>

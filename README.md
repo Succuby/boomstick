@@ -20,7 +20,11 @@ Needs the .NET 10 SDK.
 - The [quickget feed](https://github.com/quickemu-project/quickget_configs), refreshed daily by the app. A copy is bundled for offline starts.
 - Windows 10 and 11 links come from Microsoft through [Fido](https://github.com/pbatard/Fido). Evaluation editions come from the Microsoft Evaluation Center.
 
-Systems without a public download are marked "Bring your own ISO".
+Systems without a public download are marked "Bring your own ISO" and show the steps to follow.
+
+## Archives
+
+BootStick unpacks images from 7z, RAR, ZIP, TAR, gz, xz, bz2, zst and lzma files, including split archives and an archive inside another. Your own file is inspected as soon as you choose it. If it is locked, damaged or holds no disk image, the app lists what to do next.
 
 ## Safety
 

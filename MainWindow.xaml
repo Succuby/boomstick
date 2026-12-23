@@ -44,6 +44,22 @@
           <TextBlock Text="Version" FontWeight="SemiBold" Margin="0,26,0,6"/>
           <ComboBox x:Name="Versions" HorizontalAlignment="Stretch" IsEnabled="False" SelectionChanged="Changed" AutomationProperties.Name="Version"/>
           <TextBlock x:Name="VersionNote" TextWrapping="Wrap" Opacity="0.8" Margin="0,6,0,0"/>
+          <Border x:Name="StepsBox" Visibility="Collapsed" Margin="0,14,0,0" Padding="14,12" CornerRadius="6" Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+            <StackPanel>
+              <TextBlock Text="What to do" FontWeight="SemiBold"/>
+              <ItemsControl x:Name="StepsList" Focusable="False" AlternationCount="100">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Margin="0,8,0,0">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Number}" Opacity="0.7"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
           <TextBlock Text="USB stick" FontWeight="SemiBold" Margin="0,22,0,6"/>
           <ComboBox x:Name="Sticks" HorizontalAlignment="Stretch" SelectionChanged="Changed" AutomationProperties.Name="USB stick"/>
           <TextBlock x:Name="StickNote" TextWrapping="Wrap" Opacity="0.8" Margin="0,6,0,0"/>
