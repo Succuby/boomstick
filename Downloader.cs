@@ -9,7 +9,7 @@ namespace BoomStick;
 
 public class Downloader(IProgress<Update> progress)
 {
-    readonly HttpClient http = new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20) }) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "BoomStick/1.0" } } };
+    readonly HttpClient http = new(new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20), ConnectCallback = Net.ConnectAsync }) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "BoomStick/1.0" } } };
     public static string Folder => Directory.CreateDirectory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "BoomStick")).FullName;
 
     /// <summary>Downloads to a .part file and resumes it if the connection drops.</summary>
@@ -23,7 +23,7 @@ public class Downloader(IProgress<Update> progress)
         for (int attempt = 0; ; attempt++)
         {
             try { return await TryGetAsync(url, final, part, maxSize, ct); }
-            catch (Exception e) when (attempt < 5 && !ct.IsCancellationRequested && (e is HttpRequestException { StatusCode: null } or HttpIOException || e is IOException { InnerException: not null } || e is TimeoutException))
+            catch (Exception e) when (attempt < 5 && !ct.IsCancellationRequested && (e is HttpRequestException { StatusCode: null } or HttpIOException || e is IOException { InnerException: not null } || e is TimeoutException or OperationCanceledException))
             { progress.Report(new("Connection lost, retrying", -1)); await Task.Delay(2000 * (attempt + 1), ct); }
         }
     }
@@ -39,6 +39,7 @@ public class Downloader(IProgress<Update> progress)
         else have = 0;
         using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         if (resp.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable) { File.Delete(part); throw new HttpRequestException("Restarting the download"); }
+        if ((int)resp.StatusCode is 429 or 500 or 502 or 503 or 504) throw new HttpRequestException($"The download server is busy ({(int)resp.StatusCode}). Try again later, or try another version.");
         if (!resp.IsSuccessStatusCode) throw new InvalidOperationException($"The download server answered {(int)resp.StatusCode} {resp.ReasonPhrase}. Try another version.");
         if (resp.Content.Headers.ContentType?.MediaType == "text/html") throw new InvalidOperationException("The server sent a web page instead of an image. Try another version, or download it from the website.");
         if (resp.StatusCode != HttpStatusCode.PartialContent) have = 0;

@@ -8,6 +8,8 @@ A Windows app that downloads an operating system and makes a bootable USB stick 
 2. Insert a USB stick.
 3. Click **Erase and flash**, then confirm.
 
+Every system in the list downloads automatically. **Download only** saves the checked image to `Downloads\BoomStick` without touching a stick.
+
 BoomStick shows its handcannon icon next to the clock while it is open. Click it to bring the window back. If you are in another window, it tells you when a stick is done.
 
 The image is downloaded and checked before the stick is touched. After writing, the stick is read back and compared.
@@ -30,7 +32,11 @@ Needs the .NET 10 SDK.
 - The [quickget feed](https://github.com/quickemu-project/quickget_configs), refreshed daily by the app. A copy is bundled for offline starts.
 - Windows 10 and 11 links come from Microsoft through [Fido](https://github.com/pbatard/Fido). Evaluation editions come from the Microsoft Evaluation Center.
 
-Systems without a public download are marked "Bring your own ISO" and show the steps to follow.
+The maker's own server always comes first. Some systems are no longer offered by their maker: full editions of Windows Vista, 7, 8 and 8.1, Clear Linux, Huayra, Nova, and the last pfSense and BackBox images that need no account. These come from the [Internet Archive](https://archive.org), and the app only accepts a file that matches the checksum written in the catalog. For the Linux and BSD images that is the project's own published checksum. For Windows it is the SHA-1 known for the original Microsoft disc. Microsoft no longer publishes those, so they were compared with public lists; for 8.1 and Vista fewer sources could be found.
+
+BoomStick does not include product keys. Full Windows editions need your own. The evaluation editions come from Microsoft and need none.
+
+Systems that cannot be downloaded without an account, or cannot start from a USB stick, are not listed. You can still flash your own copy with **Use my own ISO**.
 
 ## Archives
 

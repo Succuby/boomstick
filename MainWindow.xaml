@@ -31,9 +31,10 @@
         <TextBlock x:Name="Status" TextWrapping="Wrap" MinHeight="40" VerticalAlignment="Bottom" AutomationProperties.LiveSetting="Polite"/>
         <ProgressBar x:Name="Bar" Height="6" Margin="0,8,0,14" Maximum="100" Visibility="Hidden"/>
         <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <Button x:Name="Flash" Content="Erase and flash" Style="{DynamicResource AccentButtonStyle}" FontSize="16" Height="46" HorizontalAlignment="Stretch" IsEnabled="False" Click="FlashClick"/>
-          <Button x:Name="Cancel" Grid.Column="1" Content="Cancel" Height="46" Width="100" Margin="10,0,0,0" Visibility="Collapsed" Click="CancelClick"/>
+          <Button x:Name="Save" Grid.Column="1" Content="Download only" Height="46" Width="140" Margin="10,0,0,0" IsEnabled="False" Click="SaveClick"/>
+          <Button x:Name="Cancel" Grid.Column="2" Content="Cancel" Height="46" Width="100" Margin="10,0,0,0" Visibility="Collapsed" Click="CancelClick"/>
         </Grid>
       </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto">

@@ -18,7 +18,7 @@ public class Resolver(HttpClient http)
 
     public static HttpClient NewClient()
     {
-        var c = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, ConnectTimeout = TimeSpan.FromSeconds(15) })
+        var c = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, ConnectTimeout = TimeSpan.FromSeconds(15), MaxConnectionsPerServer = 4, ConnectCallback = Net.ConnectAsync })
         { Timeout = TimeSpan.FromSeconds(40) };
         c.DefaultRequestHeaders.UserAgent.ParseAdd("BoomStick/1.0");
         return c;
@@ -28,15 +28,31 @@ public class Resolver(HttpClient http)
     {
         if (os.Downloads is { Count: > 0 }) return os.Downloads;
         Exception? last = null;
-        var parts = await Task.WhenAll(os.Rules.Select(async r =>
-        {
-            try { return await RunAsync(r, ct); }
-            catch (Exception e) when (!ct.IsCancellationRequested) { last = e; return []; }
-        }));
-        ct.ThrowIfCancellationRequested();
-        var res = parts.SelectMany(x => x).DistinctBy(d => d.Url).OrderBy(Rank).ToList();
+        var res = await RunAll(os.Rules.Where(r => !r.Backup));
+        if (res.Count == 0) res = await RunAll(os.Rules.Where(r => r.Backup));
         if (res.Count == 0) throw new InvalidOperationException("No download link was found." + (last is null ? "" : " " + last.Message));
         return os.Downloads = res;
+
+        async Task<List<Download>> RunAll(IEnumerable<Rule> rules)
+        {
+            var parts = await Task.WhenAll(rules.Select(async r =>
+            {
+                try { return await RetryAsync(() => RunAsync(r, ct), ct); }
+                catch (Exception e) when (!ct.IsCancellationRequested) { last = e; return []; }
+            }));
+            ct.ThrowIfCancellationRequested();
+            return parts.SelectMany(x => x).DistinctBy(d => d.Url).OrderBy(Rank).ToList();
+        }
+    }
+
+    /// <summary>Tries again after a lost connection, because one dropped packet should not hide a system.</summary>
+    public static async Task<T> RetryAsync<T>(Func<Task<T>> run, CancellationToken ct)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return await run(); }
+            catch (Exception e) when (attempt < 4 && !ct.IsCancellationRequested && e is OperationCanceledException or HttpRequestException { StatusCode: null }) { await Task.Delay(700 * attempt, ct); }
+        }
     }
 
     static readonly Regex Unfinished = new(@"(^|[^a-z])(alpha|beta|rc|nightly|unstable|testing|dev|devel|debug|bonuscd)(?![a-z])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -45,7 +61,8 @@ public class Resolver(HttpClient http)
 
     Task<List<Download>> RunAsync(Rule r, CancellationToken ct) => r.Type switch
     {
-        "direct" => Task.FromResult(new List<Download> { new(r.Label!, r.Url!, null, 0, ArchOf(r.Url!)) }),
+        "direct" => Task.FromResult(new List<Download> { new(r.Label!, r.Url!, r.Sum, 0, ArchOf(r.Url!)) }),
+        "text" => TextAsync(r, ct),
         "index" => IndexAsync(r, ct),
         "sourceforge" => SourceForgeAsync(r, ct),
         "github" => GitHubAsync(r, ct),
@@ -93,6 +110,14 @@ public class Resolver(HttpClient http)
             try { return await CrawlAsync(new Uri(h), steps, depth + 1, match, ct); } catch (HttpRequestException) { return []; }
         }));
         return all.SelectMany(x => x).ToList();
+    }
+
+    /// <summary>Every match of a pattern on a page fills in the label, address and checksum templates.</summary>
+    async Task<List<Download>> TextAsync(Rule r, CancellationToken ct)
+    {
+        var page = WebUtility.HtmlDecode(await http.GetStringAsync(r.Url, ct));
+        return Regex.Matches(page, r.Match!).Select(m => new Download(m.Result(r.Label!), m.Result(r.Path!), r.Sum is null ? null : m.Result(r.Sum), 0, ArchOf(m.Value)))
+            .DistinctBy(d => d.Url).OrderByDescending(d => d.Label, Natural.Instance).Take(20).ToList();
     }
 
     async Task<List<Download>> SourceForgeAsync(Rule r, CancellationToken ct)
@@ -181,18 +206,28 @@ public class Resolver(HttpClient http)
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
+    /// <summary>The known checksum of a download, or one published for it. Returns null if there is none.</summary>
+    public async Task<string?> ChecksumAsync(Download d, CancellationToken ct)
+    {
+        if (d.Checksum is null) return await FindChecksumAsync(d.Url, ct);
+        if (!d.Checksum.StartsWith("http")) return d.Checksum;
+        // The source is known to publish this file, so a problem with it must not pass as "no checksum".
+        return ParseChecksum(await http.GetStringAsync(d.Checksum, ct), FileOf(d.Url), true) ?? throw new InvalidOperationException("The published checksum could not be read, so the download was not used. Nothing was erased. Try again later.");
+    }
+
     /// <summary>Looks for a checksum published next to the image. Returns null if there is none.</summary>
-    public async Task<string?> FindChecksumAsync(string url, CancellationToken ct)
+    async Task<string?> FindChecksumAsync(string url, CancellationToken ct)
     {
         var u = new Uri(url); var bare = u.GetLeftPart(UriPartial.Path); var file = FileOf(url); var dir = bare[..(bare.LastIndexOf('/') + 1)];
+        var stem = Regex.Replace(bare, @"\.(iso|img)$", "", RegexOptions.IgnoreCase);
         string[] own = [".sha256", ".sha256sum", ".sha256.txt", ".sha512", ".sha512sum", "-CHECKSUM", ".CHECKSUM", ".md5", ".md5sum", ".md5.txt"];
         string[] shared = ["SHA256SUMS", "sha256sums.txt", "sha256sum.txt", "SHA256SUMS.txt", "SHA256", "CHECKSUM", "SHA512SUMS", "SHA512", "signed-hashes.txt", "sha512sum.txt", "MD5SUMS", "MD5", "md5.txt"];
-        var tries = own.Select(x => (u: bare + x, own: true)).Concat(shared.Select(x => (u: dir + x, own: false))).ToList();
+        var tries = own.Select(x => (u: bare + x, own: true)).Concat(stem == bare ? [] : own.Select(x => (u: stem + x, own: true))).Concat(shared.Select(x => (u: dir + x, own: false))).ToList();
         var got = await Task.WhenAll(tries.Select(async t =>
         {
             try
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(12000);
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(25000);
                 using var resp = await http.GetAsync(t.u, HttpCompletionOption.ResponseHeadersRead, cts.Token);
                 if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > 2_000_000 || resp.Content.Headers.ContentType?.MediaType == "text/html") return null;
                 return ParseChecksum(await resp.Content.ReadAsStringAsync(cts.Token), file, t.own);
@@ -214,12 +249,15 @@ public class Resolver(HttpClient http)
 
     public static string FileOf(string url)
     {
-        var p = Uri.UnescapeDataString(new Uri(url).AbsolutePath).TrimEnd('/');
+        var u = new Uri(url);
+        // Catalog addresses that do not contain a file name carry one after a #, which is never sent to the server.
+        if (u.Fragment.Length > 1) return Uri.UnescapeDataString(u.Fragment[1..]);
+        var p = Uri.UnescapeDataString(u.AbsolutePath).TrimEnd('/');
         if (p.EndsWith("/download")) p = p[..^9];
         return p[(p.LastIndexOf('/') + 1)..];
     }
-    static string NameOf(string path) { var p = Uri.UnescapeDataString(path); return Regex.Replace(p[(p.LastIndexOf('/') + 1)..], @"\.(iso|img|usb|usb-dd|bin)(\.(gz|xz|bz2|zip|zst|7z|rar))?$|\.(7z|rar)$", "", RegexOptions.IgnoreCase); }
-    static string ArchOf(string s) => Regex.IsMatch(s, "aarch64|arm64|_a64|snapdragon", RegexOptions.IgnoreCase) ? "ARM64" : Regex.IsMatch(s, "riscv", RegexOptions.IgnoreCase) ? "RISC-V" : Regex.IsMatch(s, @"i[3-6]86|32-?bit|(?<![a-z0-9])x86(?=[-_.](?!64))", RegexOptions.IgnoreCase) ? "x86" : "x64";
+    static string NameOf(string path) { var p = Regex.Replace(Uri.UnescapeDataString(path), "/download$", ""); return Regex.Replace(p[(p.LastIndexOf('/') + 1)..], @"[.-](iso|img|usb|usb-dd|bin)(\.(gz|xz|bz2|zip|zst|7z|rar))?$|\.(7z|rar|zip)$", "", RegexOptions.IgnoreCase); }
+    static string ArchOf(string s) => Regex.IsMatch(s, "aarch64|arm64|_a64|snapdragon", RegexOptions.IgnoreCase) ? "ARM64" : Regex.IsMatch(s, "riscv", RegexOptions.IgnoreCase) ? "RISC-V" : Regex.IsMatch(s, @"i[3-6]86|32-?bit|(?<![a-z0-9])x86(?=[-_.](?!64|amd64))", RegexOptions.IgnoreCase) ? "x86" : "x64";
 }
 
 /// <summary>Sorts "10.2" after "9.10".</summary>

@@ -66,7 +66,7 @@ public partial class MainWindow : Window
         OsName.Text = o.Name; OsDesc.Text = o.Description; HomeLine.Visibility = o.Home.StartsWith("http") ? Visibility.Visible : Visibility.Collapsed;
         Versions.ItemsSource = null; Versions.IsEnabled = false; Status.Text = "";
         ShowSteps(null);
-        if (o.OwnIsoOnly) { VersionNote.Text = o.Tag == "Special steps" ? "BoomStick cannot make a stick for this system." : "No automatic download for this system."; ShowSteps(o.Steps); Changed(); return; }
+        if (o.OwnIsoOnly) { VersionNote.Text = "No automatic download for this system."; ShowSteps(o.Steps); Changed(); return; }
         VersionNote.Text = "Looking up the current versions…"; Changed();
         try
         {
@@ -150,6 +150,7 @@ public partial class MainWindow : Window
     {
         if (Versions.SelectedItem is Download d)
             VersionNote.Text = d.Arch switch { "ARM64" => "For ARM computers only. It will not start on a normal Intel or AMD PC.", "RISC-V" => "For RISC-V computers only. It will not start on a normal PC.", _ => "" };
+        Save.IsEnabled = flashing is null && Versions.SelectedItem is Download;
         Flash.IsEnabled = flashing is null && Sticks.SelectedItem is UsbDisk && (ownIso is not null || Versions.SelectedItem is Download);
     }
 
@@ -165,23 +166,11 @@ public partial class MainWindow : Window
         var cts = flashing = new();
         if (StepsBox.Visibility == Visibility.Visible) ShowSteps(null);
         SetBusy(true);
-        var progress = new Progress<Update>(u => { if (flashing != cts) return; Status.Text = u.Stage; tray.Text = $"BoomStick\n{u.Stage}"; Bar.IsIndeterminate = u.Percent < 0; if (u.Percent >= 0) Bar.Value = u.Percent; });
+        var progress = Progress(cts);
         string end; string? unpacked = null; bool ok = false;
         try
         {
-            var get = new Downloader(progress);
-            string file, note = "";
-            if (ownIso is not null) file = ownIso;
-            else
-            {
-                Report("Getting the download link");
-                dl = await resolver.FinalizeAsync(dl!, cts.Token);
-                file = await get.GetAsync(dl.Url, disk.Size, cts.Token);
-                Report("Looking for the published checksum");
-                var sum = dl.Checksum ?? await resolver.FindChecksumAsync(dl.Url, cts.Token);
-                if (sum is not null) await get.VerifyAsync(file, sum, cts.Token);
-                else note = " The publisher offers no checksum file, so the download itself could not be checked.";
-            }
+            var (file, note) = ownIso is not null ? (ownIso, "") : await DownloadAsync(dl!, disk.Size, progress, cts.Token);
             var image = await Unpacker.UnpackAsync(file, inner?.Key, disk.Size, progress, cts.Token);
             if (image != file) unpacked = image;
             var warn = await Worker.RunElevatedAsync(image, disk, progress, cts.Token);
@@ -195,8 +184,46 @@ public partial class MainWindow : Window
         flashing = null; SetBusy(false); Status.Text = end; diskKey = "?"; tray.Text = "BoomStick";
         if (!cts.IsCancellationRequested) tray.Notify(end, ok);
         await PollDisks();
+    }
 
-        void Report(string t) { Status.Text = t; Bar.IsIndeterminate = true; }
+    Progress<Update> Progress(CancellationTokenSource cts) => new(u =>
+    {
+        if (flashing != cts) return;
+        Status.Text = u.Stage; tray.Text = $"BoomStick\n{u.Stage}"; Bar.IsIndeterminate = u.Percent < 0; if (u.Percent >= 0) Bar.Value = u.Percent;
+    });
+
+    /// <summary>Downloads an image and compares it with its checksum. The note says so if there is none.</summary>
+    async Task<(string File, string Note)> DownloadAsync(Download dl, long maxSize, Progress<Update> progress, CancellationToken ct)
+    {
+        var get = new Downloader(progress);
+        Status.Text = "Getting the download link"; Bar.IsIndeterminate = true;
+        dl = await resolver.FinalizeAsync(dl, ct);
+        var file = await get.GetAsync(dl.Url, maxSize, ct);
+        Status.Text = "Looking for the published checksum"; Bar.IsIndeterminate = true;
+        if (await resolver.ChecksumAsync(dl, ct) is not { } sum) return (file, " The publisher offers no checksum file, so the download itself could not be checked.");
+        await get.VerifyAsync(file, sum, ct);
+        return (file, "");
+    }
+
+    /// <summary>Downloads the image without a stick. Flashing it later uses the same file again.</summary>
+    async void SaveClick(object s, RoutedEventArgs e)
+    {
+        if (flashing is not null || Versions.SelectedItem is not Download dl) return;
+        var cts = flashing = new();
+        SetBusy(true);
+        string end; bool ok = false;
+        try
+        {
+            var (file, note) = await DownloadAsync(dl, long.MaxValue, Progress(cts), cts.Token);
+            end = $"Downloaded{(note.Length == 0 ? " and checked" : "")}: {file}.{note}";
+            Bar.IsIndeterminate = false; Bar.Value = 100; ok = true;
+            Process.Start("explorer.exe", $"/select,\"{file}\"");
+        }
+        catch (OperationCanceledException x) { end = cts.IsCancellationRequested ? "Cancelled. The next try continues where this one stopped, if the server allows it." : x.Message; Bar.Visibility = Visibility.Hidden; }
+        catch (Exception x) { end = x.Message; Bar.Visibility = Visibility.Hidden; }
+        flashing = null; SetBusy(false); Status.Text = end; tray.Text = "BoomStick";
+        if (!cts.IsCancellationRequested) tray.Notify(end, ok);
+        await PollDisks();
     }
 
     void SetBusy(bool b)

@@ -9,9 +9,10 @@ public record Rule(
     [property: JsonPropertyName("t")] string Type,
     string? Url = null, string? Match = null, string[]? Steps = null, string? Label = null,
     string? Project = null, string? Path = null, string? Repo = null,
-    string? Win = null, string? Rel = null, string[]? Archs = null, string? Strip = null);
+    string? Win = null, string? Rel = null, string[]? Archs = null, string? Strip = null,
+    string? Sum = null, bool Backup = false);
 
-/// <summary>One image that can be downloaded. Url may be "fido:..." until it is resolved.</summary>
+/// <summary>One image that can be downloaded. Url may be "fido:..." until it is resolved. Checksum is a hash or the address of a checksum file.</summary>
 public record Download(string Label, string Url, string? Checksum = null, long Size = 0, string Arch = "x64")
 {
     public override string ToString() => Size > 0 ? $"{Label}  ({Fmt.Size(Size)})" : Label;
@@ -35,7 +36,7 @@ public class OsEntry
         "If you get a 7z, RAR or ZIP file, leave it as it is. BoomStick looks inside and unpacks the image.",
         "Click \"Use my own ISO\" below the list and choose the file."
     ];
-    public string Tag => !OwnIsoOnly ? Category : Steps.Any(s => s.Contains("Use my own ISO")) ? "Bring your own ISO" : "Special steps";
+    public string Tag => !OwnIsoOnly ? Category : "Bring your own ISO";
 }
 
 public static class Fmt

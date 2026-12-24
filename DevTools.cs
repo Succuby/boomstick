@@ -7,7 +7,7 @@ namespace BoomStick;
 /// <summary>Command-line checks used during development.</summary>
 static class DevTools
 {
-    /// <summary>BoomStick.exe --check-links report.txt [id ...]: resolves every entry and asks its server for the first file.</summary>
+    /// <summary>BoomStick.exe --check-links report.txt [id ...]: resolves every entry and asks its server for the first file, or for every file of the ids given.</summary>
     public static async Task CheckLinksAsync(string report, string[] ids)
     {
         using var http = Resolver.NewClient(); var res = new Resolver(http);
@@ -17,18 +17,31 @@ static class DevTools
         {
             if (os.OwnIsoOnly) return $"OWN  {os.Id}";
             await gate.WaitAsync();
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(240));
             try
             {
                 var d = await res.ResolveAsync(os, cts.Token);
                 if (d[0].Url.StartsWith("fido:") && ids.Length == 0) return $"FIDO {os.Id} {d.Count}";
-                var first = await res.FinalizeAsync(d[0], cts.Token);
-                var req = new HttpRequestMessage(HttpMethod.Get, first.Url); req.Headers.Range = new(0, 1023);
-                using var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
-                long size = r.Content.Headers.ContentRange?.Length ?? r.Content.Headers.ContentLength ?? 0;
-                bool ok = r.IsSuccessStatusCode && r.Content.Headers.ContentType?.MediaType != "text/html" && size > 100_000;
-                var sum = first.Checksum ?? (ok ? await res.FindChecksumAsync(first.Url, cts.Token) : null);
-                return $"{(ok ? "OK  " : "BAD ")} {os.Id} n={d.Count} {(int)r.StatusCode} {Fmt.Size(size)} sum={sum?.Length.ToString() ?? "none"} {string.Join(" ; ", d.Take(4).Select(x => x.Label))} | {first.Url.Split('?')[0]}";
+                if (ids.Length > 0 && !d[0].Url.StartsWith("fido:")) return string.Join("\n", await Task.WhenAll(d.Select(CheckAsync)));
+                return await CheckAsync(d[0]);
+
+                async Task<string> CheckAsync(Download item)
+                {
+                    try
+                    {
+                        var first = await res.FinalizeAsync(item, cts.Token);
+                        using var r = await Resolver.RetryAsync(() =>
+                        {
+                            var req = new HttpRequestMessage(HttpMethod.Get, first.Url); req.Headers.Range = new(0, 1023);
+                            return http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                        }, cts.Token);
+                        long size = r.Content.Headers.ContentRange?.Length ?? r.Content.Headers.ContentLength ?? 0;
+                        bool ok = r.IsSuccessStatusCode && r.Content.Headers.ContentType?.MediaType != "text/html" && size > 100_000;
+                        var sum = ok ? await res.ChecksumAsync(first, cts.Token) : null;
+                        return $"{(ok ? "OK  " : "BAD ")} {os.Id} n={d.Count} {(int)r.StatusCode} {Fmt.Size(size)} sum={sum?.Length.ToString() ?? "none"} {(ids.Length > 0 ? item.Label + " " + item.Arch : string.Join(" ; ", d.Take(4).Select(x => x.Label)))} | {first.Url.Split('?')[0]}";
+                    }
+                    catch (Exception e) when (ids.Length > 0) { return $"FAIL {os.Id} {item.Label} {e.Message.ReplaceLineEndings(" ")} | {item.Url}"; }
+                }
             }
             catch (Exception e) { return $"FAIL {os.Id} {e.Message.ReplaceLineEndings(" ")}"; }
             finally { gate.Release(); }
@@ -48,7 +61,7 @@ static class DevTools
                 {
                     var d = await res.FinalizeAsync((await res.ResolveAsync(Catalog.Load().Single(x => x.Id == w), default))[0], default);
                     file = await get.GetAsync(d.Url, 1L << 40, default);
-                    sum = d.Checksum ?? await res.FindChecksumAsync(d.Url, default) ?? "none";
+                    sum = await res.ChecksumAsync(d, default) ?? "none";
                     if (sum != "none") await get.VerifyAsync(file, sum, default);
                 }
                 var img = await Unpacker.UnpackAsync(file, null, 1L << 40, new Progress<Update>(), default);
@@ -101,6 +114,9 @@ static class DevTools
             T("checksum BSD style", Resolver.ParseChecksum($"SHA256 (os.iso) = {a}", "os.iso", false) == a);
             T("checksum for other file ignored", Resolver.ParseChecksum($"{a}  other.iso", "os.iso", false) is null);
             T("no system disk offered", Disks.List().All(d => d.Blocked is not null || !d.Letters.Contains(Environment.SystemDirectory[..1])));
+            T("file name after #", Resolver.FileOf("https://x.org/download?a=1#os-1.2.iso") == "os-1.2.iso");
+            T("file name from path", Resolver.FileOf("https://x.org/a%20b/os.iso/download?x=1") == "os.iso");
+            T("every listed system has a download", Catalog.Load().All(e => !e.OwnIsoOnly));
             T("natural sort", Natural.Instance.Compare("/22.10/", "/22.9/") > 0);
         }
         catch (Exception e) { o.Add("FAIL " + e); }
