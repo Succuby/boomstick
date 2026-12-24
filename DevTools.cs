@@ -49,7 +49,7 @@ static class DevTools
         await File.WriteAllLinesAsync(report, lines.Order());
     }
 
-    /// <summary>BoomStick.exe --fetch report.txt id-or-file ...: downloads, verifies and unpacks without flashing.</summary>
+    /// <summary>BoomStick.exe --fetch report.txt id-file-or-address ...: downloads, verifies and unpacks without flashing.</summary>
     public static async Task FetchAsync(string report, string[] what)
     {
         using var http = Resolver.NewClient(); var res = new Resolver(http); var get = new Downloader(new Progress<Update>()); var o = new List<string>();
@@ -59,7 +59,7 @@ static class DevTools
                 string file = w, sum = "local";
                 if (!File.Exists(w))
                 {
-                    var d = await res.FinalizeAsync((await res.ResolveAsync(Catalog.Load().Single(x => x.Id == w), default))[0], default);
+                    var d = w.StartsWith("http") ? new Download(w, w, null, 0, "x64") : await res.FinalizeAsync((await res.ResolveAsync(Catalog.Load().Single(x => x.Id == w), default))[0], default);
                     file = await get.GetAsync(d.Url, 1L << 40, default);
                     sum = await res.ChecksumAsync(d, default) ?? "none";
                     if (sum != "none") await get.VerifyAsync(file, sum, default);

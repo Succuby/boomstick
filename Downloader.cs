@@ -20,11 +20,17 @@ public class Downloader(IProgress<Update> progress)
         // A short tag from the address keeps "current.iso" files from different places apart.
         var tag = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(new Uri(url).GetLeftPart(UriPartial.Path))))[..6].ToLowerInvariant();
         var final = Path.Combine(Folder, tag + "-" + name); var part = final + ".part";
+        long reached = 0;
         for (int attempt = 0; ; attempt++)
         {
             try { return await TryGetAsync(url, final, part, maxSize, ct); }
-            catch (Exception e) when (attempt < 5 && !ct.IsCancellationRequested && (e is HttpRequestException { StatusCode: null } or HttpIOException || e is IOException { InnerException: not null } || e is TimeoutException or OperationCanceledException))
-            { progress.Report(new("Connection lost, retrying", -1)); await Task.Delay(2000 * (attempt + 1), ct); }
+            catch (Exception e) when (attempt < 8 && !ct.IsCancellationRequested && (e is HttpRequestException { StatusCode: null } or HttpIOException || e is IOException { InnerException: not null } || e is TimeoutException or OperationCanceledException))
+            {
+                // A large image can lose its connection many times, so only tries in a row without progress count.
+                long now = File.Exists(part) ? new FileInfo(part).Length : 0;
+                if (now > reached) { reached = now; attempt = 0; }
+                progress.Report(new("Connection lost, retrying", -1)); await Task.Delay(Math.Min(30000, 2000 << attempt), ct);
+            }
         }
     }
 
@@ -59,7 +65,7 @@ public class Downloader(IProgress<Update> progress)
             {
                 using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct); idle.CancelAfter(45000);
                 int n;
-                try { n = await i.ReadAsync(buf, idle.Token); } catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException(); }
+                try { n = await i.ReadAsync(buf, idle.Token); } catch (Exception x) when (!ct.IsCancellationRequested && x is OperationCanceledException or IOException) { throw new TimeoutException("The connection was lost. Try again to continue the download.", x); }
                 if (n == 0) break;
                 await o.WriteAsync(buf.AsMemory(0, n), ct); done += n;
                 if (clock.ElapsedMilliseconds - lastMs < 200) continue;
